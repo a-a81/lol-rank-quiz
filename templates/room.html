@@ -1,0 +1,493 @@
+{% extends "base.html" %}
+{% block title %}ルーム {{ room.id }} — LoL 勝敗予想クイズ{% endblock %}
+
+{% block content %}
+<div id="room-app"
+  data-room-id="{{ room.id }}"
+  data-state-url="{{ url_for('room_state_api', room_id=room.id) }}"
+  data-joined="{{ '1' if me else '0' }}"
+  data-mode="{{ room.mode }}">
+
+  <div class="flex flex-wrap items-center gap-3 mb-4">
+    <span class="chip shadow-card">{% if room.mode == 'coop' %}協力{% else %}対戦{% endif %}</span>
+    <span class="font-extrabold text-lg" id="target-label">
+      {%- if target -%}
+        {{ target.game_name }}#{{ target.tag_line }}
+        {%- set host = room.players|selectattr('is_host')|first -%}
+        {%- if host -%}
+          <span class="font-bold text-base">（ホスト：{{ host.nickname }}）</span>
+        {%- endif -%}
+      {%- endif -%}
+    </span>
+  </div>
+
+  {% if not me %}
+    <section class="border-2 border-ink rounded-2xl bg-white shadow-pop p-6 mb-6 max-w-md">
+      <h2 class="text-xl font-extrabold mb-3">ニックネームで参加</h2>
+      <form method="post" action="{{ url_for('room_join', room_id=room.id) }}" class="space-y-3">
+        <input type="text" name="nickname" required maxlength="40" placeholder="例: 不死の魔王"
+          class="w-full border-2 border-ink rounded-xl px-4 py-3 font-bold bg-cream" />
+        <button type="submit" class="border-2 border-ink rounded-xl bg-skywin text-white font-extrabold px-5 py-3 shadow-card">参加する</button>
+      </form>
+    </section>
+  {% endif %}
+
+  <div id="room-flow" class="room-flow">
+    <section id="players-section" class="border-2 border-ink rounded-2xl bg-white shadow-card p-4 mb-6">
+      <h2 id="players-heading" class="font-extrabold mb-2">参加者</h2>
+      <ul id="players-list" class="space-y-1 font-bold"></ul>
+      <p id="score-line" class="mt-3 font-extrabold text-skywin"></p>
+    </section>
+
+    <div id="lobby-panel" class="hidden mb-6">
+      <p class="font-medium mb-3">みんな揃ったらホストが開始。</p>
+      <div class="flex flex-wrap gap-3">
+        {% if me and me.is_host %}
+          <form method="post" action="{{ url_for('room_start', room_id=room.id) }}">
+            <button type="submit" class="border-2 border-ink rounded-xl bg-skywin text-white font-extrabold px-5 py-3 shadow-card">クイズ開始</button>
+          </form>
+          <form method="post" action="{{ url_for('room_end', room_id=room.id) }}"
+            onsubmit="return confirm('ルームを解散してトップに戻りますか？');">
+            <button type="submit" class="border-2 border-ink rounded-xl bg-coral text-white font-extrabold px-5 py-3 shadow-card">解散</button>
+          </form>
+        {% elif me %}
+          <p class="text-ink/60 font-bold w-full">ホストの開始待ち…</p>
+          <form method="post" action="{{ url_for('room_leave', room_id=room.id) }}">
+            <button type="submit" class="border-2 border-ink rounded-xl bg-white font-extrabold px-5 py-3 shadow-card">退出</button>
+          </form>
+        {% else %}
+          <p class="text-ink/60 font-bold">ホストの開始待ち…</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div id="voting-panel" class="hidden mb-6">
+      <div id="quiz-meta" class="flex flex-wrap gap-2 mb-4"></div>
+      <div id="quiz-body"></div>
+      <div id="vote-actions" class="grid grid-cols-2 gap-4 mt-4">
+        <button type="button" data-guess="WIN" class="vote-btn border-2 border-ink rounded-2xl bg-skywin text-white text-3xl font-extrabold py-6 shadow-pop">WIN</button>
+        <button type="button" data-guess="LOSE" class="vote-btn border-2 border-ink rounded-2xl bg-coral text-white text-3xl font-extrabold py-6 shadow-pop">LOSE</button>
+      </div>
+      <p id="voted-msg" class="hidden mt-4 font-extrabold text-center">投票済み。他の人を待っています…</p>
+    </div>
+
+    <div id="result-panel" class="hidden mb-6">
+      <div id="result-banner" class="border-2 border-ink rounded-2xl shadow-pop p-6 mb-4"></div>
+      <div id="players-anchor-result" class="mb-4"></div>
+      <div id="result-meta" class="flex flex-wrap gap-2 mb-4"></div>
+      <div id="result-board" class="mb-4"></div>
+      <div class="flex flex-wrap gap-3">
+        <form method="post" action="{{ url_for('room_next', room_id=room.id) }}">
+          <button type="submit" class="border-2 border-ink rounded-xl bg-skywin text-white font-extrabold px-5 py-3 shadow-card">次の問題へ</button>
+        </form>
+        {% if target %}
+        <form method="post" action="{{ url_for('refresh') }}">
+          <input type="hidden" id="refresh-puuid" name="puuid" value="{{ target.puuid }}" />
+          <input type="hidden" name="next" value="{{ url_for('room_page', room_id=room.id) }}" />
+          <button id="refresh-btn" type="submit" data-cooldown="{{ cooldown_remaining }}"
+            class="border-2 border-ink rounded-xl bg-white font-extrabold px-5 py-3 shadow-card disabled:opacity-50"
+            {% if cooldown_remaining > 0 %}disabled{% endif %}>
+            {% if cooldown_remaining > 0 %}更新まで <span id="cd-sec">{{ cooldown_remaining }}</span> 秒{% else %}戦績を更新{% endif %}
+          </button>
+        </form>
+        {% endif %}
+        {% if me and me.is_host %}
+        <form method="post" action="{{ url_for('room_end', room_id=room.id) }}"
+          onsubmit="return confirm('ルームを解散してトップに戻りますか？');">
+          <button type="submit" class="border-2 border-ink rounded-xl bg-white font-extrabold px-5 py-3 shadow-card">解散</button>
+        </form>
+        {% elif me %}
+        <form method="post" action="{{ url_for('room_leave', room_id=room.id) }}">
+          <button type="submit" class="border-2 border-ink rounded-xl bg-white font-extrabold px-5 py-3 shadow-card">退出</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if me and me.is_host %}
+  <details id="target-change-panel" class="border-2 border-ink rounded-2xl bg-white shadow-card p-4 mb-6 mt-6">
+    <summary class="font-extrabold cursor-pointer">出題プレイヤーを変更</summary>
+    <p class="text-sm font-bold text-ink/60 mt-2 mb-3">参加者はそのまま。連続正解と正答率はリセットされます。</p>
+    <form method="post" action="{{ url_for('room_change_target', room_id=room.id) }}" class="space-y-3">
+      <div class="riot-id-grid">
+        <label class="block">
+          <span class="block text-sm font-bold mb-1">ゲーム名</span>
+          <input type="text" name="game_name" required placeholder="例: Hide on bush"
+            class="w-full border-2 border-ink rounded-xl px-3 py-2 font-bold bg-cream" />
+        </label>
+        <div class="riot-id-hash" aria-hidden="true">#</div>
+        <label class="block">
+          <span class="block text-sm font-bold mb-1">タグライン</span>
+          <input type="text" name="tag_line" required placeholder="例: JP1"
+            class="w-full border-2 border-ink rounded-xl px-3 py-2 font-bold bg-cream" />
+        </label>
+      </div>
+      <button type="submit" class="border-2 border-ink rounded-xl bg-[#FFF4CC] font-extrabold px-5 py-3 shadow-card">
+        このプレイヤーに変更
+      </button>
+    </form>
+  </details>
+  {% endif %}
+
+  <section class="border-2 border-ink rounded-2xl bg-[#FFF4CC] shadow-card p-4 mb-6 mt-6">
+    <p class="text-sm font-bold text-ink/60 mb-1">招待URL（友だちはこのURLを開いて参加）</p>
+    <div class="flex flex-wrap gap-2 items-center">
+      <input id="invite-url" type="text" readonly value="{{ invite_url }}"
+        class="flex-1 min-w-[200px] text-sm font-bold bg-white border-2 border-ink rounded-xl px-3 py-2"
+        onclick="this.select()" />
+      <button type="button" class="border-2 border-ink rounded-xl bg-white font-extrabold px-3 py-2 shadow-card text-sm"
+        onclick="copyText(document.getElementById('invite-url').value, this)">コピー</button>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const root = document.getElementById("room-app");
+  if (!root) return;
+  const stateUrl = root.dataset.stateUrl;
+  const joined = root.dataset.joined === "1";
+  const voteUrl = {{ url_for('room_vote', room_id=room.id)|tojson }};
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  }
+
+  function rankChip(label) {
+    const text = label || "—";
+    let kind = "other";
+    if (text === "ビリ") kind = "biri";
+    else if (text === "1位") kind = "1";
+    else if (text === "2位") kind = "2";
+    else if (text === "3位") kind = "3";
+    return `<span class="rank-chip rank-chip-${kind}">${esc(text)}</span>`;
+  }
+
+  function renderPlayers(state) {
+    const ul = document.getElementById("players-list");
+    ul.innerHTML = state.players.map(p => {
+      let extra = "";
+      if (state.phase === "voting") {
+        if (state.mode === "coop" && p.has_voted) extra = ` → <span class="text-skywin">${esc(p.vote)}</span>`;
+        else if (p.has_voted) extra = " → 回答済み";
+        else extra = " → 未回答";
+      } else if (state.phase === "result") {
+        if (p.late_join || !p.has_voted) {
+          extra = " → 途中参加";
+        } else {
+          extra = p.last_correct
+            ? ` → ${esc(p.vote)} <span class="text-coral font-extrabold">〇</span>`
+            : ` → ${esc(p.vote)} <span class="text-skywin font-extrabold">✖</span>`;
+        }
+      }
+      if (state.mode === "vs") {
+        const answered = p.answered_count || 0;
+        const correct = p.correct_count || 0;
+        const acc = answered ? (p.accuracy ?? Math.round(1000 * correct / answered) / 10) : 0;
+        extra += `　正答率: ${acc}%（${answered}問中${correct}問正解）`;
+      }
+      const youMark = state.viewer_id != null && p.id === state.viewer_id
+        ? `<span class="text-ink/45">（あなた）</span>`
+        : "";
+      const rankMark = state.mode === "vs" ? `${rankChip(p.rank_label)} ` : "";
+      return `<li class="flex flex-wrap items-center gap-2">${rankMark}<span>${esc(p.nickname)}${youMark}${extra}</span></li>`;
+    }).join("");
+
+    const score = document.getElementById("score-line");
+    if (state.phase === "result") {
+      // Result banner / player rows already show scores.
+      score.textContent = "";
+    } else if (state.mode === "coop") {
+      const played = state.session_played || 0;
+      const correct = state.session_correct || 0;
+      const acc = played ? (state.accuracy ?? 0) : 0;
+      score.textContent = `連続正解: ${state.team_streak}　正答率: ${acc}%（${played}問中${correct}問正解）`;
+    } else {
+      // 対戦: no overall accuracy line on the quiz screen
+      score.textContent = "";
+    }
+
+    const section = document.getElementById("players-section");
+    const heading = document.getElementById("players-heading");
+    const milestone = state.phase === "result" && state.show_podium && state.mode === "vs";
+    if (section) {
+      section.className = milestone
+        ? "border-2 border-ink rounded-2xl bg-[#FFF4CC] shadow-card p-4 mb-6"
+        : "border-2 border-ink rounded-2xl bg-white shadow-card p-4 mb-6";
+    }
+    if (heading) {
+      if (milestone) {
+        heading.textContent = `${state.questions_answered}問終了！`;
+        heading.className = "text-2xl sm:text-3xl font-extrabold mb-3";
+      } else {
+        heading.textContent = "参加者";
+        heading.className = "font-extrabold mb-2";
+      }
+    }
+  }
+
+  function selfLabel(p, view) {
+    if (!p.is_self) return "";
+    const label = view && view.target_label;
+    return label ? `（${esc(label)}）` : "";
+  }
+
+  function champRow(p, view) {
+    const hl = p.is_self ? "bg-[#FFF4CC] font-extrabold" : "";
+    return `<li class="flex items-center gap-3 rounded-lg px-2 py-1 ${hl}">
+      <img src="${esc(p.champion_icon)}" width="32" height="32" class="rounded-md border-2 border-ink" onerror="hideBrokenImage(this)" />
+      <span class="chip text-xs py-0.5">${esc(p.role)}</span>
+      <span>${esc(p.champion_name)}${selfLabel(p, view)}</span>
+    </li>`;
+  }
+
+  function renderMeta(elId, quiz) {
+    const el = document.getElementById(elId);
+    if (!el || !quiz) {
+      if (el) el.innerHTML = "";
+      return;
+    }
+    el.innerHTML = `
+      <span class="chip shadow-card">${esc(quiz.duration_label)}</span>
+      <span class="chip shadow-card bg-cream">${esc(quiz.game_creation_jst)}</span>
+      <a class="chip shadow-card bg-[#E8F0FF]" href="${esc(quiz.patch_url)}" target="_blank" rel="noopener">${esc(quiz.patch_label)} 〓</a>`;
+  }
+
+  function renderQuiz(quiz) {
+    if (!quiz) return;
+    renderMeta("quiz-meta", quiz);
+
+    const items = (quiz.self.item_icons || []).map(icon =>
+      icon ? `<img src="${esc(icon)}" width="40" height="40" class="rounded-lg border-2 border-ink" onerror="hideBrokenImage(this)" />`
+           : `<div class="w-10 h-10 rounded-lg border-2 border-dashed border-ink/30 bg-cream"></div>`
+    ).join("");
+
+    document.getElementById("quiz-body").innerHTML = `
+      <section class="border-2 border-ink rounded-2xl bg-white shadow-pop p-6 mb-4">
+        <div class="flex flex-wrap gap-4 items-start">
+          <img src="${esc(quiz.self.champion_icon)}" width="72" height="72" class="rounded-xl border-2 border-ink" onerror="hideBrokenImage(this)" />
+          <div>
+            <div class="flex flex-wrap gap-2 mb-2">
+              <span class="chip">${esc(quiz.self.champion_name)}</span>
+              <span class="chip bg-[#FFF4CC]">${esc(quiz.self.role)}</span>
+              <span class="chip">Lv ${esc(quiz.self.level)}</span>
+            </div>
+            <p class="text-3xl font-extrabold">${quiz.self.kills} / ${quiz.self.deaths} / ${quiz.self.assists}</p>
+            <p class="font-bold text-ink/70">CS ${quiz.self.cs}（${quiz.self.cspm} / 分）</p>
+          </div>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-2">${items}</div>
+      </section>
+      <section class="grid md:grid-cols-2 gap-4 mb-4">
+        <div class="border-2 border-ink rounded-2xl bg-[#EAF4FF] shadow-card p-4">
+          <h2 class="font-extrabold mb-3">ブルーサイド${quiz.blue_is_ally ? ' <span class="text-skywin">（味方チーム）</span>' : ''}</h2>
+          <ul class="space-y-2">${(quiz.blue||[]).map(p => champRow(p, quiz)).join("")}</ul>
+        </div>
+        <div class="border-2 border-ink rounded-2xl bg-[#FFECEC] shadow-card p-4">
+          <h2 class="font-extrabold mb-3">レッドサイド${quiz.red_is_ally ? ' <span class="text-coral">（味方チーム）</span>' : ''}</h2>
+          <ul class="space-y-2">${(quiz.red||[]).map(p => champRow(p, quiz)).join("")}</ul>
+        </div>
+      </section>`;
+  }
+
+  function renderBoard(board) {
+    if (!board) { document.getElementById("result-board").innerHTML = ""; return; }
+    const sideBg = { blue: "bg-[#EAF4FF]", red: "bg-[#FFECEC]" };
+
+    function itemImgs(p, size) {
+      return (p.item_icons || []).map(icon =>
+        icon
+          ? `<img src="${esc(icon)}" alt="" width="${size}" height="${size}" class="rounded border border-ink" onerror="hideBrokenImage(this)" />`
+          : ""
+      ).join("");
+    }
+
+    function mobileCards(side, label) {
+      const rows = (board[side] || []).map(p => {
+        const dmg = p.damage == null ? "-" : Number(p.damage).toLocaleString("ja-JP");
+        return `<li class="rounded-xl border-2 border-ink p-3 ${p.is_self ? "bg-[#FFF4CC]" : sideBg[side]}">
+          <div class="flex items-start gap-3">
+            <img src="${esc(p.champion_icon)}" alt="" width="40" height="40"
+              class="rounded-lg border-2 border-ink shrink-0" onerror="hideBrokenImage(this)" />
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="chip text-xs py-0.5">${esc(p.role)}</span>
+                <span class="font-extrabold">${esc(p.champion_name)}${selfLabel(p, board)}</span>
+              </div>
+              <div class="scoreboard-stats mt-1 text-sm font-bold">
+                <span class="font-extrabold">${p.kills}/${p.deaths}/${p.assists}</span>
+                <span class="text-ink/70">CS ${p.cs}（${p.cspm}）</span>
+                <span class="text-ink/70">与ダメ ${dmg}</span>
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1">${itemImgs(p, 28)}</div>
+            </div>
+          </div>
+        </li>`;
+      }).join("");
+      return `<h3 class="font-extrabold mb-2 mt-3 first:mt-0">${label}</h3><ul class="space-y-2">${rows}</ul>`;
+    }
+
+    function desktopTable(side, label) {
+      const rows = (board[side] || []).map(p => `
+        <tr class="border-b border-ink/10 ${p.is_self ? "bg-[#FFF4CC]" : sideBg[side]}">
+          <td class="py-2 pr-2"><span class="chip text-xs py-0.5">${esc(p.role)}</span></td>
+          <td class="py-2 pr-2">
+            <div class="flex items-center gap-2 font-bold min-w-0">
+              <img src="${esc(p.champion_icon)}" alt="" width="28" height="28" class="rounded border-2 border-ink shrink-0" onerror="hideBrokenImage(this)" />
+              <span class="truncate">${esc(p.champion_name)}${selfLabel(p, board)}</span>
+            </div>
+          </td>
+          <td class="py-2 pr-2 font-extrabold">${p.kills}/${p.deaths}/${p.assists}</td>
+          <td class="py-2 pr-2">${p.cs}（${p.cspm}）</td>
+          <td class="py-2 pr-2">${p.damage == null ? "-" : p.damage}</td>
+          <td class="py-2 col-items"><div class="flex gap-1 flex-wrap">${itemImgs(p, 24)}</div></td>
+        </tr>`).join("");
+      return `<h3 class="font-extrabold mb-2 mt-4 first:mt-0">${label}</h3>
+        <table class="scoreboard-table text-sm text-left mb-4">
+          <colgroup>
+            <col class="col-role" />
+            <col class="col-champ" />
+            <col class="col-kda" />
+            <col class="col-cs" />
+            <col class="col-dmg" />
+            <col class="col-items" />
+          </colgroup>
+          <thead><tr class="border-b-2 border-ink">
+            <th class="py-2 pr-2 font-extrabold">ロール</th>
+            <th class="py-2 pr-2 font-extrabold">チャンピオン</th>
+            <th class="py-2 pr-2 font-extrabold">KDA</th>
+            <th class="py-2 pr-2 font-extrabold">CS</th>
+            <th class="py-2 pr-2 font-extrabold">与ダメ</th>
+            <th class="py-2 font-extrabold col-items">ビルド</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    document.getElementById("result-board").innerHTML =
+      `<div class="border-2 border-ink rounded-2xl bg-white shadow-card p-3 sm:p-4">
+        <div class="scoreboard-mobile">
+          ${mobileCards("blue", "ブルーサイド")}
+          ${mobileCards("red", "レッドサイド")}
+        </div>
+        <div class="scoreboard-desktop overflow-x-auto">
+          ${desktopTable("blue", "ブルーサイド")}
+          ${desktopTable("red", "レッドサイド")}
+        </div>
+      </div>`;
+  }
+
+  let lastPhase = null;
+  function applyState(state) {
+    if (state.phase === "ended") {
+      window.location.href = {{ url_for('index')|tojson }};
+      return;
+    }
+    if (state.target) {
+      const host = (state.players || []).find(p => p.is_host);
+      const hostSuffix = host
+        ? ` <span class="font-bold text-base">（ホスト：${esc(host.nickname)}）</span>`
+        : "";
+      document.getElementById("target-label").innerHTML =
+        `${esc(state.target.game_name)}#${esc(state.target.tag_line)}${hostSuffix}`;
+      const refreshPuuid = document.getElementById("refresh-puuid");
+      if (refreshPuuid) refreshPuuid.value = state.target.puuid;
+    }
+    renderPlayers(state);
+
+    const playersSection = document.getElementById("players-section");
+    const playersAnchorResult = document.getElementById("players-anchor-result");
+    const roomFlow = document.getElementById("room-flow");
+    const lobby = document.getElementById("lobby-panel");
+    const voting = document.getElementById("voting-panel");
+    const result = document.getElementById("result-panel");
+    const targetChange = document.getElementById("target-change-panel");
+    lobby.classList.toggle("hidden", state.phase !== "lobby");
+    voting.classList.toggle("hidden", state.phase !== "voting");
+    result.classList.toggle("hidden", state.phase !== "result");
+    // Result: participants sit directly under the answer banner.
+    if (playersSection && roomFlow && playersAnchorResult) {
+      if (state.phase === "result") {
+        playersAnchorResult.appendChild(playersSection);
+      } else if (playersSection.parentElement !== roomFlow) {
+        roomFlow.insertBefore(playersSection, roomFlow.firstChild);
+      }
+    }
+    if (targetChange) targetChange.classList.toggle("hidden", state.phase === "voting");
+    if (lastPhase !== null && lastPhase !== state.phase && typeof scrollToPageTop === "function") {
+      scrollToPageTop();
+    }
+    lastPhase = state.phase;
+
+    if (state.phase === "voting" && state.quiz) {
+      renderQuiz(state.quiz);
+      const voted = state.viewer_has_voted;
+      document.getElementById("vote-actions").classList.toggle("hidden", voted || !joined);
+      document.getElementById("voted-msg").classList.toggle("hidden", !voted);
+    }
+    if (state.phase === "result") {
+      const actual = state.actual_win ? "WIN" : "LOSE";
+      let html = "";
+      if (state.mode === "coop") {
+        const ok = state.last_team_correct;
+        const played = state.session_played || 0;
+        const correct = state.session_correct || 0;
+        const acc = played ? (state.accuracy ?? 0) : 0;
+        html = `<h1 class="text-3xl font-extrabold">${ok ? "正解！" : "不正解…"}（実際は ${actual}）</h1>
+          <p class="mt-2 font-extrabold">連続正解: ${state.team_streak}　正答率: ${acc}%（${played}問中${correct}問正解）</p>`;
+        document.getElementById("result-banner").className =
+          `border-2 border-ink rounded-2xl shadow-pop p-6 mb-4 ${ok ? "bg-[#E8FFE8]" : "bg-[#FFE8E8]"}`;
+      } else {
+        html = `<h1 class="text-3xl font-extrabold">答え：${actual}！</h1>`;
+        document.getElementById("result-banner").className =
+          "border-2 border-ink rounded-2xl shadow-pop p-6 mb-4 bg-white";
+      }
+      document.getElementById("result-banner").innerHTML = html;
+      renderMeta("result-meta", state.board || state.quiz);
+      renderBoard(state.board);
+    }
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch(stateUrl, { headers: { "Accept": "application/json" } });
+      const data = await res.json();
+      if (data.ok) applyState(data.state);
+    } catch (e) {}
+  }
+
+  document.querySelectorAll(".vote-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const body = new URLSearchParams({ guess: btn.dataset.guess });
+      const res = await fetch(voteUrl, {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest", "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const data = await res.json().catch(() => null);
+      if (data && data.ok) applyState(data.state);
+      else await poll();
+    });
+  });
+
+  poll();
+  setInterval(poll, 1500);
+})();
+
+(function(){
+  const btn = document.getElementById("refresh-btn");
+  if (!btn) return;
+  let left = parseInt(btn.dataset.cooldown || "0", 10);
+  if (left <= 0) return;
+  const label = document.getElementById("cd-sec");
+  const t = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { clearInterval(t); btn.disabled = false; btn.textContent = "戦績を更新"; return; }
+    if (label) label.textContent = String(left);
+  }, 1000);
+})();
+</script>
+{% endblock %}

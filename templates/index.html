@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}トップ — LoL 勝敗予想クイズ{% endblock %}
+
+{% block content %}
+<section class="mb-8">
+  <h1 class="text-2xl md:text-3xl font-extrabold mb-6">モードを選ぼう</h1>
+  <div class="grid md:grid-cols-3 gap-4">
+    <a href="{{ url_for('setup', mode='solo') }}" class="border-2 border-ink rounded-2xl bg-white shadow-pop p-6 hover:-translate-y-1 transition block">
+      <p class="text-sm font-bold text-ink/50 mb-1">1人用</p>
+      <h2 class="text-2xl font-extrabold">ソロ</h2>
+    </a>
+    <a href="{{ url_for('setup', mode='coop') }}" class="border-2 border-ink rounded-2xl bg-[#EAF4FF] shadow-pop p-6 hover:-translate-y-1 transition block">
+      <p class="text-sm font-bold text-ink/50 mb-1">複数人・多数決</p>
+      <h2 class="text-2xl font-extrabold">マルチ（協力）</h2>
+    </a>
+    <a href="{{ url_for('setup', mode='vs') }}" class="border-2 border-ink rounded-2xl bg-[#FFECEC] shadow-pop p-6 hover:-translate-y-1 transition block">
+      <p class="text-sm font-bold text-ink/50 mb-1">複数人・秘密投票</p>
+      <h2 class="text-2xl font-extrabold">マルチ（対戦）</h2>
+    </a>
+  </div>
+</section>
+{% endblock %}

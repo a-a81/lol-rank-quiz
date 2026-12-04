@@ -1,0 +1,14 @@
+{# Expects: quiz, share_url (optional) #}
+<div class="flex flex-wrap items-center gap-2 mb-6">
+  <span class="chip shadow-card">{{ quiz.duration_label }}</span>
+  <span class="chip shadow-card bg-cream">{{ quiz.game_creation_jst }}</span>
+  <a href="{{ quiz.patch_url }}" target="_blank" rel="noopener" class="chip shadow-card bg-[#E8F0FF] hover:opacity-80">
+    {{ quiz.patch_label }} 〓
+  </a>
+  {% if share_url %}
+    <button type="button" onclick="copyText({{ share_url|tojson }}, this)"
+      class="border-2 border-ink rounded-xl bg-[#FFF4CC] font-extrabold px-3 py-1.5 shadow-card text-sm">
+      この問題を共有
+    </button>
+  {% endif %}
+</div>

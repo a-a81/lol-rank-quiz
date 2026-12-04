@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}結果 — LoL 勝敗予想クイズ{% endblock %}
+
+{% block content %}
+{% set actual = "WIN" if result.actual_win else "LOSE" %}
+{% set guess = "WIN" if result.guess_win else "LOSE" %}
+
+<section class="border-2 border-ink rounded-2xl shadow-pop p-6 mb-6
+  {% if result.is_correct %}bg-[#E8FFE8]{% else %}bg-[#FFE8E8]{% endif %}">
+  {% if result.is_correct %}
+    <h1 class="text-2xl sm:text-4xl font-extrabold mb-2">正解！（{{ actual }}）</h1>
+  {% else %}
+    <h1 class="text-2xl sm:text-4xl font-extrabold mb-2">不正解…（実際は {{ actual }}）</h1>
+    <p class="font-bold text-ink/70">あなたの予想: {{ guess }}</p>
+  {% endif %}
+  <p class="mt-4 text-xl font-extrabold">
+    連続正解: {{ result.streak }}
+    {% if result.is_correct %}<span class="text-skywin">(+1)</span>{% endif %}
+  </p>
+  <p class="mt-2 font-bold text-ink/70">
+    正答率: {{ result.accuracy.accuracy }}%
+    （{{ result.accuracy.played }}問中{{ result.accuracy.correct }}問正解）
+  </p>
+</section>
+
+{% set quiz = result.board %}
+{% with share_url=none %}
+{% include "_meta_bar.html" %}
+{% endwith %}
+
+{% set board = result.board %}
+{% include "_scoreboard.html" %}
+
+<div class="flex flex-wrap gap-3 mb-6">
+  <form method="post" action="{{ url_for('solo_again') }}">
+    <button type="submit" class="border-2 border-ink rounded-xl bg-skywin text-white font-extrabold px-5 py-3 shadow-card">次の問題へ</button>
+  </form>
+  <form method="post" action="{{ url_for('refresh') }}">
+    <input type="hidden" name="puuid" value="{{ result.target_puuid }}" />
+    <input type="hidden" name="next" value="{{ url_for('solo_result') }}" />
+    <button id="refresh-btn" type="submit" data-cooldown="{{ cooldown_remaining }}"
+      class="border-2 border-ink rounded-xl bg-white font-extrabold px-5 py-3 shadow-card disabled:opacity-50 disabled:cursor-not-allowed"
+      {% if cooldown_remaining > 0 %}disabled{% endif %}>
+      {% if cooldown_remaining > 0 %}更新まで <span id="cd-sec">{{ cooldown_remaining }}</span> 秒{% else %}戦績を更新{% endif %}
+    </button>
+  </form>
+  <a href="{{ url_for('index') }}" class="border-2 border-ink rounded-xl bg-white font-extrabold px-5 py-3 shadow-card inline-block">終了してトップへ</a>
+</div>
+
+{% if share_url %}
+<section class="border-2 border-ink rounded-2xl bg-[#FFF4CC] shadow-card p-4 mb-6 mt-6">
+  <p class="text-sm font-bold text-ink/60 mb-1">この問題を共有（友だちはこのURLを開いて挑戦）</p>
+  <div class="flex flex-wrap gap-2 items-center">
+    <input id="share-url" type="text" readonly value="{{ share_url }}"
+      class="flex-1 min-w-[200px] text-sm font-bold bg-white border-2 border-ink rounded-xl px-3 py-2"
+      onclick="this.select()" />
+    <button type="button" class="border-2 border-ink rounded-xl bg-white font-extrabold px-3 py-2 shadow-card text-sm"
+      onclick="copyText(document.getElementById('share-url').value, this)">コピー</button>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function(){
+  const btn = document.getElementById("refresh-btn");
+  if (!btn) return;
+  let left = parseInt(btn.dataset.cooldown || "0", 10);
+  if (left <= 0) return;
+  const label = document.getElementById("cd-sec");
+  const t = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { clearInterval(t); btn.disabled = false; btn.textContent = "戦績を更新"; return; }
+    if (label) label.textContent = String(left);
+  }, 1000);
+})();
+</script>
+{% endblock %}

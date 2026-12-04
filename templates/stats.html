@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}隠し統計{% endblock %}
+
+{% block content %}
+<section class="border-2 border-ink rounded-2xl bg-[#FFF4CC] shadow-pop p-6 mb-6">
+  <h1 class="text-2xl font-extrabold mb-4">管理者用統計</h1>
+  <div class="grid md:grid-cols-3 gap-4">
+    <div class="border-2 border-ink rounded-xl bg-white p-4 shadow-card">
+      <p class="text-sm font-bold text-ink/60">累計プレイ問題数</p>
+      <p class="text-3xl font-extrabold">{{ stats.total }}</p>
+    </div>
+    <div class="border-2 border-ink rounded-xl bg-white p-4 shadow-card">
+      <p class="text-sm font-bold text-ink/60">全体通算正答率</p>
+      <p class="text-3xl font-extrabold">{{ stats.accuracy }}%</p>
+    </div>
+    <div class="border-2 border-ink rounded-xl bg-white p-4 shadow-card">
+      <p class="text-sm font-bold text-ink/60">歴代最高ストリーク</p>
+      <p class="text-3xl font-extrabold">{{ stats.high_score }}</p>
+    </div>
+  </div>
+</section>
+
+<section class="border-2 border-ink rounded-2xl bg-white shadow-card p-5 mb-6">
+  <h2 class="text-xl font-extrabold mb-3">プレイヤー別</h2>
+  {% if stats.player_rows %}
+    <table class="w-full text-sm text-left">
+      <thead>
+        <tr class="border-b-2 border-ink">
+          <th class="py-2 font-extrabold">プレイヤー</th>
+          <th class="py-2 font-extrabold">出題</th>
+          <th class="py-2 font-extrabold">正解</th>
+          <th class="py-2 font-extrabold">正答率</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in stats.player_rows %}
+          <tr class="border-b border-ink/10">
+            <td class="py-2 font-bold">{{ row.game_name }}#{{ row.tag_line }}</td>
+            <td class="py-2">{{ row.played }}</td>
+            <td class="py-2">{{ row.correct }}</td>
+            <td class="py-2 font-extrabold">{{ row.accuracy }}%</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="font-bold text-ink/50">データなし</p>
+  {% endif %}
+</section>
+
+<section class="border-2 border-ink rounded-2xl bg-white shadow-card p-5">
+  <h2 class="text-xl font-extrabold mb-3">直近20件</h2>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left min-w-[720px]">
+      <thead>
+        <tr class="border-b-2 border-ink">
+          <th class="py-2 font-extrabold">日時</th>
+          <th class="py-2 font-extrabold">モード</th>
+          <th class="py-2 font-extrabold">対象</th>
+          <th class="py-2 font-extrabold">予想</th>
+          <th class="py-2 font-extrabold">正誤</th>
+          <th class="py-2 font-extrabold">streak</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in stats.recent %}
+          <tr class="border-b border-ink/10">
+            <td class="py-2">{{ row.created_at }}</td>
+            <td class="py-2">{{ row.mode }}{% if row.nickname %} / {{ row.nickname }}{% endif %}</td>
+            <td class="py-2 font-bold">{{ row.game_name }}#{{ row.tag_line }}</td>
+            <td class="py-2">{{ row.guess }}</td>
+            <td class="py-2 font-extrabold">{% if row.is_correct %}○{% else %}×{% endif %}</td>
+            <td class="py-2">{{ row.streak }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="py-4 text-ink/50 font-bold">履歴なし</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

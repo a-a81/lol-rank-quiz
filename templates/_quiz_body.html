@@ -1,0 +1,71 @@
+{# Shared quiz hint body. Expects: quiz #}
+<section class="border-2 border-ink rounded-2xl bg-white shadow-pop p-6 mb-6">
+  <div class="flex flex-wrap gap-4 items-start">
+    <img src="{{ quiz.self.champion_icon }}" alt="{{ quiz.self.champion_name }}" width="72" height="72"
+      class="rounded-xl border-2 border-ink shadow-card" onerror="hideBrokenImage(this)" />
+    <div class="flex-1 min-w-[200px]">
+      <div class="flex flex-wrap gap-2 mb-2">
+        <span class="chip">{{ quiz.self.champion_name }}</span>
+        <span class="chip bg-[#FFF4CC]">{{ quiz.self.role }}</span>
+        <span class="chip">Lv {{ quiz.self.level }}</span>
+      </div>
+      <p class="text-3xl font-extrabold mb-1">
+        {{ quiz.self.kills }} / {{ quiz.self.deaths }} / {{ quiz.self.assists }}
+      </p>
+      <p class="font-bold text-ink/70">CS {{ quiz.self.cs }}（{{ quiz.self.cspm }} / 分）</p>
+    </div>
+    <div class="flex gap-2 items-center">
+      {% if quiz.self.summoner1_icon %}
+        <img src="{{ quiz.self.summoner1_icon }}" alt="" width="36" height="36" class="rounded-lg border-2 border-ink" onerror="hideBrokenImage(this)" />
+      {% endif %}
+      {% if quiz.self.summoner2_icon %}
+        <img src="{{ quiz.self.summoner2_icon }}" alt="" width="36" height="36" class="rounded-lg border-2 border-ink" onerror="hideBrokenImage(this)" />
+      {% endif %}
+      {% if quiz.self.main_rune_icon %}
+        <img src="{{ quiz.self.main_rune_icon }}" alt="" width="36" height="36" class="rounded-full border-2 border-ink" onerror="hideBrokenImage(this)" />
+      {% endif %}
+    </div>
+  </div>
+  <div class="mt-5 flex flex-wrap gap-2">
+    {% for icon in quiz.self.item_icons %}
+      {% if icon %}
+        <img src="{{ icon }}" alt="" width="40" height="40" class="rounded-lg border-2 border-ink bg-cream" onerror="hideBrokenImage(this)" />
+      {% else %}
+        <div class="w-10 h-10 rounded-lg border-2 border-dashed border-ink/30 bg-cream"></div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="grid md:grid-cols-2 gap-4 mb-6">
+  <div class="border-2 border-ink rounded-2xl bg-[#EAF4FF] shadow-card p-4">
+    <h2 class="font-extrabold mb-3">
+      ブルーサイド
+      {% if quiz.blue_is_ally %}<span class="text-skywin">（味方チーム）</span>{% endif %}
+    </h2>
+    <ul class="space-y-2">
+      {% for p in quiz.blue %}
+        <li class="flex items-center gap-3 rounded-lg px-2 py-1 {% if p.is_self %}bg-[#FFF4CC] font-extrabold{% endif %}">
+          <img src="{{ p.champion_icon }}" alt="" width="32" height="32" class="rounded-md border-2 border-ink" onerror="hideBrokenImage(this)" />
+          <span class="chip text-xs py-0.5">{{ p.role }}</span>
+          <span>{{ p.champion_name }}{% if p.is_self and quiz.target_label %}（{{ quiz.target_label }}）{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="border-2 border-ink rounded-2xl bg-[#FFECEC] shadow-card p-4">
+    <h2 class="font-extrabold mb-3">
+      レッドサイド
+      {% if quiz.red_is_ally %}<span class="text-coral">（味方チーム）</span>{% endif %}
+    </h2>
+    <ul class="space-y-2">
+      {% for p in quiz.red %}
+        <li class="flex items-center gap-3 rounded-lg px-2 py-1 {% if p.is_self %}bg-[#FFF4CC] font-extrabold{% endif %}">
+          <img src="{{ p.champion_icon }}" alt="" width="32" height="32" class="rounded-md border-2 border-ink" onerror="hideBrokenImage(this)" />
+          <span class="chip text-xs py-0.5">{{ p.role }}</span>
+          <span>{{ p.champion_name }}{% if p.is_self and quiz.target_label %}（{{ quiz.target_label }}）{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}ソロクイズ — LoL 勝敗予想クイズ{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+  <div class="flex flex-wrap gap-2">
+    <div class="chip shadow-card bg-[#E8F0FF]">連続正解: {{ streak }}</div>
+    <div class="chip shadow-card bg-white">正答率: {{ accuracy.accuracy }}%（{{ accuracy.played }}問中{{ accuracy.correct }}問正解）</div>
+  </div>
+  <div class="font-extrabold text-lg">{{ game_name }}#{{ tag_line }}</div>
+</div>
+
+{% include "_meta_bar.html" %}
+{% include "_quiz_body.html" %}
+
+<form method="post" action="{{ url_for('solo_answer') }}" class="grid grid-cols-2 gap-4">
+  <button type="submit" name="guess" value="WIN"
+    class="border-2 border-ink rounded-2xl bg-skywin text-white text-3xl font-extrabold py-6 shadow-pop hover:-translate-y-1 transition">WIN</button>
+  <button type="submit" name="guess" value="LOSE"
+    class="border-2 border-ink rounded-2xl bg-coral text-white text-3xl font-extrabold py-6 shadow-pop hover:-translate-y-1 transition">LOSE</button>
+</form>
+{% endblock %}

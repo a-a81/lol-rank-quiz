@@ -1,0 +1,92 @@
+{# Expects: board (result view with blue/red) #}
+<section class="border-2 border-ink rounded-2xl bg-white shadow-card p-3 sm:p-4 mb-6">
+  <h2 class="text-xl font-extrabold mb-3 sm:mb-4">フルスコアボード</h2>
+
+  {# Mobile: card stack #}
+  <div class="scoreboard-mobile">
+    {% for side, label, bg in [('blue', 'ブルーサイド', 'bg-[#EAF4FF]'), ('red', 'レッドサイド', 'bg-[#FFECEC]')] %}
+      <h3 class="font-extrabold mb-2 {% if not loop.first %}mt-5{% endif %}">{{ label }}</h3>
+      <ul class="space-y-2 mb-1">
+        {% for p in board[side] %}
+          <li class="rounded-xl border-2 border-ink p-3 {% if p.is_self %}bg-[#FFF4CC]{% else %}{{ bg }}{% endif %}">
+            <div class="flex items-start gap-3">
+              <img src="{{ p.champion_icon }}" alt="" width="40" height="40"
+                class="rounded-lg border-2 border-ink shrink-0" onerror="hideBrokenImage(this)" />
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="chip text-xs py-0.5">{{ p.role }}</span>
+                  <span class="font-extrabold">{{ p.champion_name }}{% if p.is_self and board.target_label %}（{{ board.target_label }}）{% endif %}</span>
+                </div>
+                <div class="scoreboard-stats mt-1 text-sm font-bold">
+                  <span class="font-extrabold">{{ p.kills }}/{{ p.deaths }}/{{ p.assists }}</span>
+                  <span class="text-ink/70">CS {{ p.cs }}（{{ p.cspm }}）</span>
+                  <span class="text-ink/70">与ダメ {% if p.damage is not none %}{{ "{:,}".format(p.damage) }}{% else %}-{% endif %}</span>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-1">
+                  {% for icon in p.item_icons %}
+                    {% if icon %}
+                      <img src="{{ icon }}" alt="" width="28" height="28"
+                        class="rounded border border-ink" onerror="hideBrokenImage(this)" />
+                    {% endif %}
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+  </div>
+
+  {# Desktop / tablet: table with fixed columns so blue/red align #}
+  <div class="scoreboard-desktop overflow-x-auto">
+    {% for side, label, bg in [('blue', 'ブルーサイド', 'bg-[#EAF4FF]'), ('red', 'レッドサイド', 'bg-[#FFECEC]')] %}
+      <h3 class="font-extrabold mb-2 mt-4">{{ label }}</h3>
+      <table class="scoreboard-table text-sm text-left mb-4">
+        <colgroup>
+          <col class="col-role" />
+          <col class="col-champ" />
+          <col class="col-kda" />
+          <col class="col-cs" />
+          <col class="col-dmg" />
+          <col class="col-items" />
+        </colgroup>
+        <thead>
+          <tr class="border-b-2 border-ink">
+            <th class="py-2 pr-2 font-extrabold">ロール</th>
+            <th class="py-2 pr-2 font-extrabold">チャンピオン</th>
+            <th class="py-2 pr-2 font-extrabold">KDA</th>
+            <th class="py-2 pr-2 font-extrabold">CS</th>
+            <th class="py-2 pr-2 font-extrabold">与ダメ</th>
+            <th class="py-2 font-extrabold col-items">ビルド</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in board[side] %}
+            <tr class="border-b border-ink/10 {% if p.is_self %}bg-[#FFF4CC]{% else %}{{ bg }}{% endif %}">
+              <td class="py-2 pr-2"><span class="chip text-xs py-0.5">{{ p.role }}</span></td>
+              <td class="py-2 pr-2">
+                <div class="flex items-center gap-2 font-bold min-w-0">
+                  <img src="{{ p.champion_icon }}" alt="" width="28" height="28" class="rounded border-2 border-ink shrink-0" onerror="hideBrokenImage(this)" />
+                  <span class="truncate">{{ p.champion_name }}{% if p.is_self and board.target_label %}（{{ board.target_label }}）{% endif %}</span>
+                </div>
+              </td>
+              <td class="py-2 pr-2 font-extrabold">{{ p.kills }}/{{ p.deaths }}/{{ p.assists }}</td>
+              <td class="py-2 pr-2">{{ p.cs }}（{{ p.cspm }}）</td>
+              <td class="py-2 pr-2">{{ p.damage }}</td>
+              <td class="py-2 col-items">
+                <div class="flex gap-1 flex-wrap">
+                  {% for icon in p.item_icons %}
+                    {% if icon %}
+                      <img src="{{ icon }}" alt="" width="24" height="24" class="rounded border border-ink" onerror="hideBrokenImage(this)" />
+                    {% endif %}
+                  {% endfor %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endfor %}
+  </div>
+</section>

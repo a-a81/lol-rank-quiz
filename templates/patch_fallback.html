@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>パッチノート — LoL 勝敗予想クイズ</title>
+  <meta http-equiv="refresh" content="2;url={{ list_url }}" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { cream: "#FAF8F5", ink: "#1B2A4A", coral: "#FF5A5F" },
+          fontFamily: { sans: ['"M PLUS Rounded 1c"', "sans-serif"] },
+          boxShadow: { card: "4px 4px 0 0 #1B2A4A" },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-cream text-ink font-sans min-h-screen flex items-center justify-center p-6">
+  <div class="border-2 border-ink rounded-2xl bg-rose-100 shadow-card p-6 max-w-md w-full">
+    <p class="font-extrabold text-lg mb-4">{{ message }}</p>
+    <a href="{{ list_url }}" class="border-2 border-ink rounded-xl bg-white font-extrabold px-5 py-3 shadow-card inline-block">
+      パッチノート一覧へ
+    </a>
+    <p class="text-sm font-bold text-ink/60 mt-3">2秒後に自動で移動します…</p>
+  </div>
+</body>
+</html>

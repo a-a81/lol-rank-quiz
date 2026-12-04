@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}セットアップ — {{ mode_label }}{% endblock %}
+
+{% block content %}
+<section class="panel-center border-2 border-ink rounded-2xl bg-white shadow-pop p-6 md:p-8">
+  <p class="chip inline-block mb-3 shadow-card">{{ mode_label }}</p>
+  <h1 class="text-2xl font-extrabold mb-2">出題プレイヤーを指定</h1>
+  <p class="text-ink/70 font-medium mb-6">過去のソロ/デュオランクからランダムに出題します。</p>
+
+  <form method="post" class="space-y-4">
+    <div class="riot-id-grid">
+      <label class="block">
+        <span class="block text-sm font-bold mb-1">ゲーム名</span>
+        <input type="text" name="game_name" required placeholder="例: Hide on bush"
+          class="w-full border-2 border-ink rounded-xl px-4 py-3 font-bold bg-cream focus:outline-none focus:ring-4 focus:ring-skywin/30" />
+      </label>
+      <div class="riot-id-hash" aria-hidden="true">#</div>
+      <label class="block">
+        <span class="block text-sm font-bold mb-1">タグライン</span>
+        <input type="text" name="tag_line" required placeholder="例: JP1"
+          class="w-full border-2 border-ink rounded-xl px-4 py-3 font-bold bg-cream focus:outline-none focus:ring-4 focus:ring-skywin/30" />
+      </label>
+    </div>
+
+    {% if mode != 'solo' %}
+      <label class="block">
+        <span class="block text-sm font-bold mb-1">あなたのニックネーム（ホスト）</span>
+        <input type="text" name="nickname" required maxlength="40" placeholder="例: 不死の魔王"
+          class="w-full border-2 border-ink rounded-xl px-4 py-3 font-bold bg-cream focus:outline-none focus:ring-4 focus:ring-skywin/30" />
+      </label>
+    {% endif %}
+
+    <div class="flex flex-wrap gap-3 pt-2">
+      <button type="submit" class="border-2 border-ink rounded-xl bg-skywin text-white font-extrabold px-6 py-3 shadow-card hover:-translate-y-0.5 transition">
+        {% if mode == 'solo' %}クイズ開始{% else %}ルームを作る{% endif %}
+      </button>
+      <a href="{{ url_for('index') }}" class="border-2 border-ink rounded-xl bg-white font-extrabold px-6 py-3 shadow-card inline-block">戻る</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
