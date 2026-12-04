@@ -1,44 +1,33 @@
 # LoL ランクマッチ勝敗予想クイズ
 
-League of Legends の過去ソロデュオランク戦から1試合を出題し、限られた情報だけで **WIN / LOSE** を推理する Web クイズです。
+League of Legends のデータを使った小さな Web クイズです。過去のソロデュオランク戦から1試合を出題し、限られた情報だけで **WIN / LOSE** を推理します。ゲームデータの取得は公式の Riot Games API（ACCOUNT-V1 / MATCH-V5）と Data Dragon に限り、動かし方と仕組みはこの README にまとめています。
 
 **公開中:** https://lol-rank-quiz.duckdns.org/
 
-## できること
+## 作ったもの（このリポジトリ）
 
-| モード | 内容 |
-|---|---|
-| **ソロ** | 1人プレイ。連続正解・正答率。問題の共有URL |
-| **協力** | 招待URLで集合。投票は公開。多数決（同数はホスト優先）。チーム連勝 |
-| **対戦** | 秘密投票。個人の正答率・順位（ビリ含む）。10問ごとに中間発表 |
+- **ソロ** — 1人プレイ。連続正解・正答率。問題の共有URL
+- **協力** — 招待URLで集合。投票は公開。多数決（同数はホスト優先）。チーム連勝
+- **対戦** — 秘密投票。個人の正答率・順位。10問ごとに中間発表
 
-そのほか:
+あわせて、パッチノートへのリンク解決、リメイク除外、直近15問の出題クールダウン、マルチの約1.5秒ポーリング同期などがあります。
 
-- 出題対象の Riot ID を指定（途中変更もホスト可能）
-- KDA / ロール / レベル / 構成などネタバレしないヒント表示
-- パッチノートへのリンク（シーズン番号→カレンダー版の解決つき）
-- マルチは約1.5秒ポーリングで画面同期
-- リメイク試合の除外、直近15問の出題クールダウン
+## 使っている技術
 
-## 技術スタック
+- Python / Flask / Jinja2 / Flask-SQLAlchemy
+- SQLite（単一サーバー想定。データはサーバー上の DB ファイル）
+- Gunicorn + Nginx + Let's Encrypt（本番）
+- Riot Games API、Data Dragon
+- pytest
+- AWS Lightsail、DuckDNS（公開ホスト名）
 
-| 層 | 採用 |
-|---|---|
-| 言語 | Python 3 |
-| Web | Flask + Jinja2 テンプレート |
-| ORM / DB | Flask-SQLAlchemy / SQLite（単一サーバー想定） |
-| 本番WSGI | Gunicorn |
-| リバプロ / TLS | Nginx + Let's Encrypt（certbot） |
-| フロント | サーバーレンダリング + 素の JS（マルチ同期）。主要レイアウトは素の CSS（CDN依存を避ける） |
-| 外部API | Riot Games API（ACCOUNT-V1 / MATCH-V5）、Data Dragon |
-| テスト | pytest |
-| インフラ | AWS Lightsail（Ubuntu）+ DuckDNS（無料ホスト名） |
+フロントはサーバーレンダリングと素の JavaScript / CSS です（マルチ同期のポーリング含む）。
 
 ### 仕組み（要約）
 
-- 試合ID一覧をキャッシュし、詳細は出題時に取得（差分更新で最新から既知IDまで）
+- 試合ID一覧をキャッシュし、詳細は出題時に取得（差分更新）
 - ソロは Flask session、マルチは cookie のルームトークンで参加状態を保持
-- 招待・共有URLは `PUBLIC_BASE_URL`（未設定時は LAN IP 推定）で絶対URL化
+- 招待・共有URLは `PUBLIC_BASE_URL` で絶対URL化（未設定時は LAN IP を推定）
 
 ## リポジトリ構成
 
@@ -47,9 +36,9 @@ League of Legends の過去ソロデュオランク戦から1試合を出題し�
 | `app.py` | ルーティング・共有URL・パッチ解決入口 |
 | `wsgi.py` | 本番 Gunicorn 入口 |
 | `models.py` | players / matches / quiz_logs / rooms / room_players |
-| `riot_api.py` | Riot API・差分同期・クイズ/結果DTO・パッチURL解決 |
+| `riot_api.py` | Riot API・差分同期・DTO・パッチURL解決 |
 | `quiz_service.py` | 抽選・クールダウン・ソロ補助・統計 |
-| `room_service.py` | マルチルーム（投票締切・協力/対戦ルール） |
+| `room_service.py` | マルチルーム（投票・協力/対戦ルール） |
 | `templates/` | UI |
 | `tests/` | pytest |
 | `deploy/` | systemd / Nginx / Lightsail 手順 |
@@ -76,7 +65,7 @@ SECRET_KEY=なんでも長い文字列
 ```
 
 - Development APIキーは約24時間で失効
-- Personal / Production キーは申請後（本公開環境では Personal を使用）
+- Personal / Production キーは申請後（公開環境では Personal を使用）
 
 ```powershell
 python app.py
@@ -109,6 +98,6 @@ pytest -q
 
 ## 本番
 
-AWS Lightsail（安価な Ubuntu）+ Gunicorn + Nginx + SQLite。  
+AWS Lightsail（Ubuntu）+ Gunicorn + Nginx + SQLite。  
 HTTPS は DuckDNS 等のホスト名 + certbot。  
 手順の詳細は [deploy/LIGHTSAIL.md](deploy/LIGHTSAIL.md)。
