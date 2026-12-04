@@ -34,4 +34,4 @@ players / matches / quiz_logs / rooms / room_players
 
 ## 6. 技術
 
-Flask / SQLAlchemy / Tailwind / pytest。ローカルは SQLite。Render/Neon は後回し。
+Flask / SQLAlchemy / 素の JS+CSS / pytest。DB は SQLite。本番は Lightsail + Gunicorn + Nginx + DuckDNS/HTTPS。
