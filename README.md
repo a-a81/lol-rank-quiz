@@ -2,7 +2,9 @@
 
 ソロ / マルチ協力 / マルチ対戦の3モード対応。過去のソロデュオランク戦からランダム出題し、WIN / LOSE を推理します。
 
-## セットアップ
+**公開中:** https://lol-rank-quiz.duckdns.org/
+
+## セットアップ（ローカル）
 
 ```powershell
 cd C:\lol-rank-quiz
@@ -12,11 +14,13 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-`.env` に Riot API キーを設定（Development APIキーは約24時間で失効。Personal / Production は申請後）。
+`.env` に設定（Development APIキーは約24時間で失効。Personal / Production は申請後）。
 
 ```
 RIOT_API_KEY=RGAPI-xxxxx
 SECRET_KEY=なんでも長い文字列
+# 本番・他端末共有時は公開URLを指定
+# PUBLIC_BASE_URL=https://lol-rank-quiz.duckdns.org
 ```
 
 ## 起動
@@ -44,7 +48,7 @@ python app.py
 3. ヒントだけ見て WIN / LOSE
 4. マルチは招待URLを共有。全員投票で自動締切。画面は約1.5秒ごとに同期
 
-隠し統計: http://127.0.0.1:5000/stats （ナビには出ない）
+隠し統計: `/stats`（ナビには出ない）
 
 ## テスト
 
@@ -54,7 +58,8 @@ pytest -q
 
 ## 本番（AWS Lightsail）
 
-一番安い Lightsail（Ubuntu）＋ Gunicorn ＋ Nginx ＋ SQLite 想定。  
+一番安い Lightsail（Ubuntu）＋ Gunicorn ＋ Nginx ＋ SQLite。  
+HTTPS は DuckDNS などのホスト名＋ Let's Encrypt（certbot）想定。  
 手順は [deploy/LIGHTSAIL.md](deploy/LIGHTSAIL.md)。
 
 ## 構成
